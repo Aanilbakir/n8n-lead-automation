@@ -1,0 +1,119 @@
+name: n8n-lead-automation
+
+x-n8n-env: &n8n-env
+  N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env}
+  N8N_HOST: localhost
+  N8N_PORT: "5678"
+  N8N_PROTOCOL: http
+  # Base URL used in approval links, so they open from your browser.
+  WEBHOOK_URL: http://localhost:5678/
+  N8N_SECURE_COOKIE: "false"
+  N8N_DIAGNOSTICS_ENABLED: "false"
+  N8N_PERSONALIZATION_ENABLED: "false"
+  GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${LEADS_DB_NAME:-leads}
+      POSTGRES_USER: ${LEADS_DB_USER:-leads}
+      POSTGRES_PASSWORD: ${LEADS_DB_PASSWORD:?Set LEADS_DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "127.0.0.1:54323:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${LEADS_DB_USER:-leads}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  scoring-api:
+    build: ./scoring-api
+    environment:
+      SCORING_API_KEY: ${SCORING_API_KEY:?Set SCORING_API_KEY in .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-rules}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/lead
+      # Approval pages only post to resume URLs under this address.
+      N8N_PUBLIC_URL: http://localhost:5678
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Set N8N_WEBHOOK_SECRET in .env}
+      COMPANY_NAME: ${COMPANY_NAME:-Acme Analytics}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # One-shot: imports credentials (built from .env) and the workflow, then exits.
+  n8n-setup:
+    image: n8nio/n8n:${N8N_VERSION:-3.6.8}
+    environment:
+      <<: *n8n-env
+      LEADS_DB_NAME: ${LEADS_DB_NAME:-leads}
+      LEADS_DB_USER: ${LEADS_DB_USER:-leads}
+      LEADS_DB_PASSWORD: ${LEADS_DB_PASSWORD}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SCORING_API_KEY: ${SCORING_API_KEY}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET}
+      N8N_FORCE_REIMPORT: ${N8N_FORCE_REIMPORT:-false}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL:-sales-ops@example.com}
+      MAIL_FROM: ${MAIL_FROM:-leads@example.com}
+      APPROVAL_PAGE_URL: http://localhost:8000/approve
+    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n:/setup:ro
+      - ./workflows:/workflows:ro
+    restart: "no"
+
+  n8n:
+    image: n8nio/n8n:${N8N_VERSION:-3.6.8}
+    environment: *n8n-env
+    volumes:
+      - n8n-data:/home/node/.n8n
+    ports:
+      - "127.0.0.1:5678:5678"
+    depends_on:
+      n8n-setup:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      scoring-api:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Optional free local model: docker compose --profile ollama up
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama-data:/root/.ollama
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    depends_on: [ollama]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    # Wait until the server answers (up to ~2 minutes), then pull the model.
+    command:
+      - for i in $$(seq 60); do ollama list >/dev/null 2>&1 && break; sleep 2; done; ollama pull ${OLLAMA_MODEL:-llama3.2:3b}
+    restart: "no"
+
+volumes:
+  db-data:
+  n8n-data:
+  ollama-data:

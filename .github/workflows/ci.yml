@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scoring-api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scoring-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose config --quiet
+      - run: docker build -t lead-scoring-api scoring-api
+      - name: Shell scripts parse
+        run: sh -n n8n/setup.sh && node --check n8n/setup.js
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan history for committed secrets
+        run: >-
+          docker run --rm -v "$PWD:/repo" --entrypoint sh zricethezav/gitleaks:latest
+          -c "git config --global --add safe.directory /repo && gitleaks git /repo --redact --verbose"
+      - name: Fail if an env file is tracked
+        run: |
+          if git ls-files | grep -E "(^|/)\.env($|\.)" | grep -v "\.env\.example$"; then
+            echo "A .env file is tracked by git"; exit 1
+          fi

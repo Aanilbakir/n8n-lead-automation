@@ -1,0 +1,10 @@
+# Secrets: never commit real environment files
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/

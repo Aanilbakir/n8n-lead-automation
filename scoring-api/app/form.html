@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact sales · {{company}}</title>
+  <style>
+    :root { --ink: #1c1d1f; --muted: #686b70; --line: #dcdfe3; --accent: #24527a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f5f7; color: var(--ink);
+           font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 560px; margin: 48px auto; padding: 32px; background: #fff;
+           border: 1px solid var(--line); border-radius: 12px; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    p.lead { margin: 0 0 24px; color: var(--muted); }
+    label { display: block; font-weight: 600; margin: 16px 0 6px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+                              border-radius: 8px; font: inherit; background: #fff; }
+    textarea { min-height: 120px; resize: vertical; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } main { margin: 0; border-radius: 0; } }
+    button { margin-top: 24px; padding: 11px 20px; border: 0; border-radius: 8px;
+             background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .notice { padding: 10px 12px; border-radius: 8px; }
+    .notice.success { background: #e8f4ec; color: #22543a; }
+    .notice.error { background: #fbeaea; color: #8a2424; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Talk to {{company}}</h1>
+  <p class="lead">Tell us what you need. We usually reply within one business day.</p>
+  {{notice}}
+  <form method="post" action="/submit">
+    <div class="grid">
+      <div>
+        <label for="name">Name</label>
+        <input id="name" name="name" required maxlength="120" autocomplete="name">
+      </div>
+      <div>
+        <label for="email">Work email</label>
+        <input id="email" name="email" type="email" required autocomplete="email">
+      </div>
+      <div>
+        <label for="company">Company</label>
+        <input id="company" name="company" maxlength="120" autocomplete="organization">
+      </div>
+      <div>
+        <label for="role">Role</label>
+        <input id="role" name="role" maxlength="120" autocomplete="organization-title">
+      </div>
+    </div>
+    <label for="budget">Budget</label>
+    <select id="budget" name="budget">
+      <option value="unknown">Not sure yet</option>
+      <option value="&lt;5k">Under $5k</option>
+      <option value="5k-20k">$5k – $20k</option>
+      <option value="20k-50k">$20k – $50k</option>
+      <option value="&gt;50k">Over $50k</option>
+    </select>
+    <label for="message">How can we help?</label>
+    <textarea id="message" name="message" required maxlength="4000"></textarea>
+    <button type="submit">Send</button>
+  </form>
+</main>
+</body>
+</html>
